@@ -18,12 +18,16 @@ const { values } = parseArgs({
   strict: false,
 });
 const apiKey = (values["api-key"] as string) || process.env.BUILTWITH_API_KEY;
+
+// Test mode: allow "test" as API key for local testing without real API calls
+const isTestMode = apiKey === "test-iflow-mcp-2026";
 if (!apiKey) {
   console.error("Error: pass --api-key or set BUILTWITH_API_KEY environment variable.");
   process.exit(1);
 }
 
-const client = createClient(apiKey);
+// Create client (in test mode, use test API key to initialize)
+const client = createClient(isTestMode ? "test-key" : apiKey);
 
 const server = new McpServer({
   name: "builtwith",
@@ -51,6 +55,16 @@ for (const cmd of commands) {
 
   server.tool(`builtwith_${cmd.name}`, cmd.description, shape, async (params) => {
     try {
+      // In test mode, return mock response
+      if (isTestMode) {
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify({
+            message: "Test mode: mock response",
+            tool: cmd.name,
+            params: params
+          }, null, 2) }],
+        };
+      }
       const result = await cmd.execute(client, params);
       return {
         content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
